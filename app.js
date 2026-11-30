@@ -1,4 +1,5 @@
 import { hostSession, joinSession, soloSession } from './connection.js';
+import { setupSound, sound } from './audio.js';
 
 const $ = id => document.getElementById(id);
 const palette = ['jade', 'rose', 'gold', 'blue'];
@@ -11,6 +12,8 @@ let draft = null;
 let selected = new Set();
 let busy = false;
 let refreshing = false;
+let numberSort = false;
+let landing = new Set();
 
 const message = value => { $('message').textContent = value; };
 function button(label, handler, className = 'secondary') {
@@ -33,20 +36,49 @@ function setSession(value) {
   connectionMessage = '';
 }
 
+function celebrate() {
+  const field = $('celebration');
+  field.replaceChildren(...Array.from({ length: 32 }, (_, i) => {
+    const petal = document.createElement('span');
+    petal.className = 'petal';
+    petal.style.setProperty('--x', Math.random() * 100 + '%');
+    petal.style.setProperty('--petal', ['#ed8fa9', '#f7c767', '#88c198', '#9ab4e4'][i % 4]);
+    petal.style.setProperty('--delay', Math.random() * .7 + 's');
+    petal.style.setProperty('--drift', (Math.random() * 160 - 80) + 'px');
+    return petal;
+  }));
+  setTimeout(() => field.replaceChildren(), 3400);
+}
+
 function setState(value) {
+  const last = state?.match?.game;
+  const game = value.match?.game;
+  const progressed = game && last && state.match.id === value.match.id && last.revision !== game.revision;
+  if (progressed) {
+    const previouslyOnBoard = new Set(last.board.flat());
+    const previousHand = new Set(last.hand);
+    landing = new Set([
+      ...game.board.flat().filter(id => !previouslyOnBoard.has(id)),
+      ...game.hand.filter(id => !previousHand.has(id))
+    ]);
+  }
   if (state?.match?.id !== value.match?.id || state?.match?.game?.revision !== value.match?.game?.revision) {
     draft = null;
     selected.clear();
   }
   state = value;
   render();
+  if (progressed && game.winners.length) {
+    if (game.winners.includes(value.me)) { sound('win'); celebrate(); }
+    else sound('confirm');
+  } else if (progressed && game.turn === value.me) sound('turn');
 }
 
 async function action(task) {
   if (busy) return;
   busy = true;
   message('');
-  try { await task(); } catch (error) { message(error.message); }
+  try { await task(); } catch (error) { sound('error'); message(error.message); }
   finally { busy = false; }
 }
 
@@ -138,7 +170,9 @@ function place(index, game) {
   if (index === undefined) board.push([...selected]);
   else board[index].push(...selected);
   draft = board.filter(group => group.length);
+  landing = new Set(selected);
   selected.clear();
+  sound('place');
   renderMatch();
 }
 
@@ -148,12 +182,39 @@ function tileButton(id, enabled) {
   const el = button(label, () => {
     if (selected.has(id)) selected.delete(id);
     else selected.add(id);
+    sound('pick');
     renderMatch();
+    document.querySelector(`[data-tile="${id}"]`)?.focus({ preventScroll: true });
   }, 'tile ' + palette[color]);
+  el.dataset.tile = id;
+  if (landing.has(id)) el.classList.add('placed');
+  el.draggable = enabled;
+  el.ondragstart = event => {
+    if (!enabled) return;
+    event.dataTransfer.setData('application/x-tile', String(id));
+    event.dataTransfer.effectAllowed = 'move';
+    sound('pick');
+  };
   el.setAttribute('aria-label', colorNames[color] + ' ' + label);
   el.setAttribute('aria-pressed', selected.has(id));
   el.disabled = !enabled;
   return el;
+}
+
+function dropZone(element, index, game, active) {
+  element.ondragover = active ? event => {
+    if (event.dataTransfer.types.includes('application/x-tile')) event.preventDefault();
+  } : null;
+  element.ondrop = active ? event => {
+    const data = event.dataTransfer.getData('application/x-tile');
+    if (!/^\d+$/.test(data)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const id = Number(data);
+    if (!game.hand.includes(id) && !(draft || game.board).some(row => row.includes(id))) return;
+    if (!selected.has(id)) selected = new Set([id]);
+    place(index, game);
+  } : null;
 }
 
 function renderMatch() {
@@ -161,6 +222,7 @@ function renderMatch() {
   const game = match.game;
   $('play-area').hidden = !game;
   if (!game) {
+    $('turn').dataset.phase = 'waiting';
     const waiting = state.matches.find(m => m.id === match.id);
     $('turn').textContent = waiting.players.length + '명 참가 · 최소 2명';
     if (waiting.owner === me) {
@@ -172,12 +234,26 @@ function renderMatch() {
   }
   const name = id => game.players.find(p => p.id === id).name;
   const active = game.turn === me && !game.winners.length;
-  $('turn').textContent = game.winners.length ? game.winners.map(name).join(', ') + ' 승리!' : active ? '내 차례' : name(game.turn) + ' 차례';
-  $('scores').textContent = game.players.map(p => p.name + ' ' + p.count + '장').join(' · ') + ' · 남은 더미 ' + game.stock + '장';
+  const phase = game.winners.length ? 'finished' : active ? 'mine' : 'other';
+  const turnText = game.winners.length ? game.winners.map(name).join(', ') + ' 승리!' : active ? '내 차례' : name(game.turn) + ' 차례';
+  if ($('turn').textContent !== turnText) $('turn').textContent = turnText;
+  $('turn').dataset.phase = phase;
+  $('scores').replaceChildren(...game.players.map(p => {
+    const chip = document.createElement('li');
+    if (!game.winners.length && p.id === game.turn) chip.classList.add('current');
+    const avatar = document.createElement('span');
+    avatar.className = 'avatar';
+    avatar.setAttribute('aria-hidden', 'true');
+    avatar.textContent = p.id === 'cpu' ? '✿' : '●';
+    chip.append(avatar, p.name + ' · ' + p.count + '장');
+    return chip;
+  }));
+  $('stock').textContent = '남은 더미 ' + game.stock + '장';
   const board = draft || game.board;
   $('board').replaceChildren(...board.map((group, index) => {
     const row = document.createElement('div');
     row.className = 'group';
+    dropZone(row, index, game, active);
     row.append(...group.map(id => tileButton(id, active)));
     if (active) {
       const add = button('+', () => place(index, game), 'secondary add');
@@ -187,9 +263,19 @@ function renderMatch() {
     }
     return row;
   }));
+  dropZone($('board').closest('.table'), undefined, game, active);
+  if (!board.length) {
+    const empty = document.createElement('p');
+    empty.className = 'board-empty';
+    empty.textContent = '고른 타일을 여기에 새 조합으로 놓을 수 있어요.';
+    $('board').append(empty);
+  }
   const placed = new Set(board.flat());
   $('hand').replaceChildren(...game.hand.filter(id => !placed.has(id))
-    .sort((a, b) => a - b).map(id => tileButton(id, active)));
+    .sort((a, b) => numberSort ? (a % 20 >> 1) - (b % 20 >> 1) || a - b : a - b)
+    .map(id => tileButton(id, active)));
+  landing.clear();
+  $('sort').textContent = numberSort ? '색상순 정렬' : '숫자순 정렬';
   $('new-group').disabled = !active || !selected.size;
   $('new-group').onclick = () => place(undefined, game);
   $('play').disabled = !active || !draft;
@@ -210,6 +296,7 @@ function submitMove(type) {
   return action(async () => {
     const next = await api('move', { match: matchId, revision: state.match.game.revision, type, board: draft });
     setState(next);
+    if (!next.match.game.winners.length) sound(type === 'draw' ? 'draw' : 'confirm');
   });
 }
 
@@ -218,6 +305,7 @@ $('solo').onclick = () => action(() => enter(true, true));
 $('create').onclick = () => action(() => enter(true));
 $('play').onclick = () => submitMove('play');
 $('draw').onclick = () => submitMove('draw');
+$('sort').onclick = () => { numberSort = !numberSort; sound('pick'); renderMatch(); };
 $('reset').onclick = () => { draft = null; selected.clear(); message(''); renderMatch(); };
 $('back').onclick = () => action(async () => { matchId = null; setState(await api('state')); });
 $('exit').onclick = () => {
@@ -238,6 +326,7 @@ const invited = /^#r-([a-z0-9]{4})$/i.exec(location.hash)?.[1].toUpperCase();
 if (invited) {
   $('code').value = invited;
 }
+setupSound();
 render();
 refresh();
 setInterval(refresh, 1100);

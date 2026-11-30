@@ -9,9 +9,17 @@
 </head>
 <body>
   <main>
-    <header><span class="mark" aria-hidden="true">✦</span><h1>타일 정원</h1></header>
+    <header class="site-header">
+      <div class="brand"><span class="mark" aria-hidden="true">✿</span><h1>타일 정원</h1></div>
+      <div class="sound-controls"><button id="music" class="secondary" type="button" aria-pressed="true">♫ 음악</button><button id="effects" class="secondary" type="button" aria-pressed="true">♪ 효과음</button></div>
+    </header>
     <section id="welcome">
-      <p>같은 숫자 또는 같은 색의 연속 숫자를 세 장 이상 모아 내세요. 손패를 먼저 비우면 승리합니다.</p>
+      <div class="welcome-art" aria-hidden="true">
+        <span class="flower one">✿</span><span class="flower two">✿</span><span class="flower three">✿</span>
+        <span class="art-tile art-left">3</span><span class="art-tile art-center">4<i>•ᴗ•</i></span><span class="art-tile art-right">5</span>
+      </div>
+      <h2>친구와 함께, 오늘의 타일 한 판</h2>
+      <p>같은 숫자나 같은 색의 연속 숫자를 세 장 이상 모아 내세요. 손패를 먼저 비우면 이겨요.</p>
       <label>닉네임 <input id="name" maxlength="20" autocomplete="nickname" placeholder="플레이어"></label>
       <div class="actions"><button id="solo">컴퓨터와 대전</button><button id="create" class="secondary">친구 방 만들기</button></div>
       <form id="join">
@@ -31,18 +39,21 @@
       <div class="heading"><h2>타일 정원 경기</h2><button id="back" class="secondary">방으로</button></div>
       <p id="turn" aria-live="polite"></p>
       <div id="play-area" hidden>
-        <p id="scores"></p>
+        <div class="game-info"><ul id="scores" aria-label="참가자"></ul><span id="stock"></span></div>
         <div class="table">
           <div class="heading"><h3>보드</h3><button id="new-group" class="secondary">새 조합에 놓기</button></div>
           <div id="board"></div>
         </div>
-        <h3>내 타일</h3>
-        <div id="hand" class="tiles"></div>
+        <div class="rack">
+          <div class="heading"><h3>내 받침대</h3><button id="sort" class="secondary" type="button">숫자순 정렬</button></div>
+          <div id="hand" class="tiles"></div>
+        </div>
         <p class="hint">타일을 선택한 뒤 새 조합을 만들거나 기존 조합에 놓으세요. 보드 타일도 옮길 수 있습니다.</p>
         <div class="actions"><button id="play">조합 확정</button><button id="draw" class="secondary">뽑고 넘기기</button><button id="reset" class="secondary">배치 되돌리기</button></div>
       </div>
     </section>
     <p id="message" role="status"></p>
+    <div id="celebration" aria-hidden="true"></div>
   </main>
 </body>
 </html>
