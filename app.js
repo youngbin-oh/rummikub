@@ -25,9 +25,18 @@ function button(label, handler, className = 'secondary') {
   return el;
 }
 
-function api(path, data) {
+let hostClockOffset = 0;
+
+async function api(path, data) {
   const [action, query] = path.split('?');
-  return session.request(action, data || { match: new URLSearchParams(query).get('match') });
+  const sent = Date.now();
+  const next = await session.request(action, data || { match: new URLSearchParams(query).get('match') });
+  const game = next.match?.game;
+  if (game?.clock != null) {
+    hostClockOffset = game.clock - (sent + Date.now()) / 2;
+    delete game.clock;
+  }
+  return next;
 }
 
 function setSession(value) {
@@ -115,11 +124,12 @@ async function enter(create, solo = false) {
   message('');
   setState(await api('state'));
   $('seats-room').value = $('seats-home').value;
+  $('time-room').value = $('time-home').value;
   if (solo) await makeMatch('tiles', true);
 }
 
 async function makeMatch(game, solo) {
-  const next = await api('match', { game, solo, seats: Number($('seats-room').value) });
+  const next = await api('match', { game, solo, seats: Number($('seats-room').value), seconds: Number($('time-room').value) });
   matchId = next.match.id;
   setState(next);
 }
@@ -156,7 +166,7 @@ function renderRoom() {
     const names = match.players.map(id => state.people.find(p => p.id === id)?.name || '컴퓨터 ' + id.slice(3));
     const status = { waiting: '대기 중', playing: '진행 중', finished: '종료' }[match.status];
     const label = document.createElement('span');
-    label.textContent = names.join(' · ') + ' · ' + match.players.length + '/' + match.seats + '명 · ' + status;
+    label.textContent = names.join(' · ') + ' · ' + match.players.length + '/' + match.seats + '명 · ' + (match.seconds ? match.seconds + '초' : '시간 제한 없음') + ' · ' + status;
     row.append(label);
     if (match.players.includes(state.me)) row.append(button('경기 열기', () => openMatch(match.id)));
     else if (match.status === 'waiting' && match.players.length < match.seats) row.append(button('참가', () => startOrJoin('join', match.id)));
@@ -180,8 +190,8 @@ function place(index, game) {
 function tileButton(id, enabled, value) {
   const color = colorOf(id);
   const joker = isJoker(id);
-  const label = joker ? '조커' : String(numberOf(id));
-  const caption = joker ? (value == null ? '대체 타일' : value + ' 대신') : colorNames[color];
+  const label = joker ? '🙂' : String(numberOf(id));
+  const caption = joker ? (value == null ? '조커' : value + ' 대신') : colorNames[color];
   const el = button(label, event => {
     if (selected.has(id)) selected.delete(id);
     else selected.add(id);
@@ -202,7 +212,7 @@ function tileButton(id, enabled, value) {
     event.dataTransfer.effectAllowed = 'move';
     sound('pick');
   };
-  el.setAttribute('aria-label', joker ? label + ', ' + caption : caption + ' ' + label);
+  el.setAttribute('aria-label', joker ? (value == null ? '조커' : '조커, ' + caption) : caption + ' ' + label);
   el.setAttribute('aria-pressed', selected.has(id));
   el.disabled = !enabled;
   return el;
@@ -224,7 +234,19 @@ function dropZone(element, index, game, active) {
   } : null;
 }
 
+function updateCountdown() {
+  const deadline = state?.match?.game?.deadline;
+  const timer = $('countdown');
+  timer.hidden = !deadline;
+  if (!deadline) return;
+  const seconds = Math.max(0, Math.ceil((deadline - Date.now() - hostClockOffset) / 1000));
+  const text = '남은 시간 ' + seconds + '초';
+  if (timer.textContent !== text) timer.textContent = text;
+  timer.classList.toggle('urgent', seconds <= 10);
+}
+
 function renderMatch() {
+  updateCountdown();
   const { match, me } = state;
   const game = match.game;
   $('play-area').hidden = !game;
@@ -232,7 +254,7 @@ function renderMatch() {
     $('table-title').textContent = '경기 대기실';
     $('turn').dataset.phase = 'waiting';
     const waiting = state.matches.find(m => m.id === match.id);
-    $('turn').textContent = waiting.players.length + ' / ' + waiting.seats + '명 참가';
+    $('turn').textContent = waiting.players.length + ' / ' + waiting.seats + '명 참가 · ' + (waiting.seconds ? '턴당 ' + waiting.seconds + '초' : '시간 제한 없음');
     if (waiting.owner === me) {
       const start = button('경기 시작', () => startOrJoin('start', match.id), '');
       start.disabled = waiting.players.length !== waiting.seats;
@@ -241,6 +263,11 @@ function renderMatch() {
     return;
   }
   const name = id => game.players.find(p => p.id === id).name;
+  const note = $('timeout-note');
+  note.hidden = !game.timeout;
+  const noteText = game.timeout ? name(game.timeout.player) + ' 시간 종료 · ' +
+    (game.timeout.drew ? '한 장을 뽑았습니다.' : '차례를 넘겼습니다.') : '';
+  if (note.textContent !== noteText) note.textContent = noteText;
   const active = game.turn === me && !game.winners.length;
   const phase = game.winners.length ? 'finished' : active ? 'mine' : 'other';
   const turnText = game.winners.length ? game.winners.map(name).join(', ') + ' 승리!' : active ? '내 차례' : name(game.turn) + ' 차례';
@@ -350,3 +377,4 @@ setupSound();
 render();
 refresh();
 setInterval(refresh, 1100);
+setInterval(updateCountdown, 250);

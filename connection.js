@@ -1,6 +1,6 @@
-import { addPerson, createRoom, dispatch } from './room.js';
+import { addPerson, closeRoom, createRoom, dispatch } from './room.js';
 
-const root = 'youngbin-oh/tile-garden/v2';
+const root = 'youngbin-oh/tile-garden/v3';
 const uuid = /^[0-9a-f-]{36}$/;
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
@@ -92,11 +92,11 @@ const codeFor = () => {
 function local(name, code = '') {
   const room = createRoom(code);
   const person = addPerson(room, name);
-  return { room, request: (action, body) => structuredClone(dispatch(room, person, action, body)) };
+  return { room, close: () => closeRoom(room), request: (action, body) => structuredClone(dispatch(room, person, action, body)) };
 }
 
 export function soloSession(name) {
-  return { ...local(name), code: '', online: false, close() {} };
+  return { ...local(name), code: '', online: false };
 }
 
 export async function hostSession(name) {
@@ -148,6 +148,7 @@ export async function hostSession(name) {
       return session.request(action, body);
     },
     close() {
+      session.close();
       if (!client.connected) return;
       client.publish(manifest, '', { qos: 1, retain: true }, () => client.end());
     }

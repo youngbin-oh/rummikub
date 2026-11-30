@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame, meld, move, computerMove } from '../game.js';
-import { createRoom, addPerson, dispatch } from '../room.js';
+import { createRoom, addPerson, closeRoom, dispatch } from '../room.js';
 
 function position(hand, board = [], opened = false) {
   return {players:['a','b'], hands:{a:hand,b:[90]}, board, opened:{a:opened},
@@ -69,4 +69,41 @@ test('computer players finish legal games with the complete tile set', () => {
     }
     assert.ok(g.winners.length);
   }
+});
+
+test('timed online turns draw once, reject stale moves, reset and stop on game end', t => {
+  t.mock.timers.enable({apis:['Date', 'setTimeout'], now: 10000});
+  const room = createRoom('TIME');
+  const people = ['A','B'].map(name => addPerson(room,name));
+  const id = dispatch(room,people[0],'match',{game:'tiles',seconds:30}).match.id;
+  dispatch(room,people[1],'match/join',{match:id});
+  dispatch(room,people[0],'match/start',{match:id});
+  const match = room.matches.get(id);
+  const game = match.game;
+  const first = people[game.turn];
+  const second = people[1-game.turn];
+  t.mock.timers.tick(29000);
+  assert.equal(game.revision,0);
+  // A request can arrive after the deadline before the timer callback runs.
+  t.mock.timers.setTime(40000);
+  assert.throws(()=>dispatch(room,first,'move',{match:id,type:'draw',revision:0}));
+  t.mock.timers.tick(0);
+  assert.equal(game.hands[first.id].length,15);
+  assert.equal(game.revision,1);
+  assert.equal(match.deadline,70000);
+  t.mock.timers.tick(5000);
+  dispatch(room,second,'move',{match:id,type:'draw',revision:1});
+  assert.equal(match.deadline,75000);
+  t.mock.timers.tick(25000);
+  assert.equal(game.revision,2);
+  game.deck.length=0;
+  t.mock.timers.tick(5000);
+  assert.equal(game.passes,1);
+  assert.equal(match.timeout.drew,false);
+  t.mock.timers.tick(30000);
+  assert.ok(game.winners.length);
+  assert.equal(match.deadline,null);
+  t.mock.timers.tick(30000);
+  assert.equal(game.revision,4);
+  closeRoom(room);
 });
