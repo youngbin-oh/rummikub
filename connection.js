@@ -1,6 +1,6 @@
 import { addPerson, createRoom, dispatch } from './room.js';
 
-const root = 'youngbin-oh/tile-garden/v1';
+const root = 'youngbin-oh/tile-garden/v2';
 const uuid = /^[0-9a-f-]{36}$/;
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();

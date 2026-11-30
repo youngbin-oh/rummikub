@@ -2,8 +2,8 @@ import { hostSession, joinSession, soloSession } from './connection.js';
 import { setupSound, sound } from './audio.js';
 
 const $ = id => document.getElementById(id);
-const palette = ['jade', 'rose', 'gold', 'blue'];
-const colorNames = ['초록', '분홍', '노랑', '파랑'];
+import { colors, colorOf, isJoker, numberOf, meld } from './game.js';
+const colorNames = ['검정', '빨강', '주황', '파랑'];
 let session = null;
 let connectionMessage = '';
 let state = null;
@@ -114,11 +114,12 @@ async function enter(create, solo = false) {
   if (next.online) history.replaceState(null, '', '#r-' + next.code);
   message('');
   setState(await api('state'));
+  $('seats-room').value = $('seats-home').value;
   if (solo) await makeMatch('tiles', true);
 }
 
 async function makeMatch(game, solo) {
-  const next = await api('match', { game, solo });
+  const next = await api('match', { game, solo, seats: Number($('seats-room').value) });
   matchId = next.match.id;
   setState(next);
 }
@@ -152,13 +153,13 @@ function renderRoom() {
   $('games').replaceChildren(...options);
   const rows = state.matches.map(match => {
     const row = document.createElement('li');
-    const names = match.players.map(id => state.people.find(p => p.id === id)?.name || '컴퓨터');
+    const names = match.players.map(id => state.people.find(p => p.id === id)?.name || '컴퓨터 ' + id.slice(3));
     const status = { waiting: '대기 중', playing: '진행 중', finished: '종료' }[match.status];
     const label = document.createElement('span');
-    label.textContent = names.join(' · ') + ' / ' + status;
+    label.textContent = names.join(' · ') + ' · ' + match.players.length + '/' + match.seats + '명 · ' + status;
     row.append(label);
     if (match.players.includes(state.me)) row.append(button('경기 열기', () => openMatch(match.id)));
-    else if (match.status === 'waiting' && match.players.length < 4) row.append(button('참가', () => startOrJoin('join', match.id)));
+    else if (match.status === 'waiting' && match.players.length < match.seats) row.append(button('참가', () => startOrJoin('join', match.id)));
     return row;
   });
   $('matches').replaceChildren(...rows);
@@ -176,16 +177,16 @@ function place(index, game) {
   renderMatch();
 }
 
-function tileButton(id, enabled) {
-  const color = Math.floor(id / 20);
-  const label = String(Math.floor((id % 20) / 2) + 1);
+function tileButton(id, enabled, value) {
+  const color = colorOf(id);
+  const label = isJoker(id) ? (value ? '★' + value : '★') : String(numberOf(id));
   const el = button(label, () => {
     if (selected.has(id)) selected.delete(id);
     else selected.add(id);
     sound('pick');
     renderMatch();
     document.querySelector(`[data-tile="${id}"]`)?.focus({ preventScroll: true });
-  }, 'tile ' + palette[color]);
+  }, 'tile ' + (colors[color] ?? 'joker'));
   el.dataset.tile = id;
   if (landing.has(id)) el.classList.add('placed');
   el.draggable = enabled;
@@ -195,7 +196,7 @@ function tileButton(id, enabled) {
     event.dataTransfer.effectAllowed = 'move';
     sound('pick');
   };
-  el.setAttribute('aria-label', colorNames[color] + ' ' + label);
+  el.setAttribute('aria-label', (colorNames[color] ?? '조커') + ' ' + label);
   el.setAttribute('aria-pressed', selected.has(id));
   el.disabled = !enabled;
   return el;
@@ -224,10 +225,10 @@ function renderMatch() {
   if (!game) {
     $('turn').dataset.phase = 'waiting';
     const waiting = state.matches.find(m => m.id === match.id);
-    $('turn').textContent = waiting.players.length + '명 참가 · 최소 2명';
+    $('turn').textContent = waiting.players.length + ' / ' + waiting.seats + '명 참가';
     if (waiting.owner === me) {
       const start = button('경기 시작', () => startOrJoin('start', match.id), '');
-      start.disabled = waiting.players.length < 2;
+      start.disabled = waiting.players.length !== waiting.seats;
       $('turn').append(' ', start);
     }
     return;
@@ -244,18 +245,22 @@ function renderMatch() {
     const avatar = document.createElement('span');
     avatar.className = 'avatar';
     avatar.setAttribute('aria-hidden', 'true');
-    avatar.textContent = p.id === 'cpu' ? '✿' : '●';
-    chip.append(avatar, p.name + ' · ' + p.count + '장');
+    avatar.textContent = p.id.startsWith('cpu') ? '✿' : '●';
+    chip.append(avatar, p.name + ' · ' + p.count + '장' + (p.penalty == null ? '' : ' · 잔여 ' + p.penalty + '점'));
     return chip;
   }));
   $('stock').textContent = '남은 더미 ' + game.stock + '장';
+  $('opening').textContent = game.opened ? '첫 등록 완료 · 보드를 재배치할 수 있어요.' : '첫 등록 · 내 타일로 30점 이상을 만드세요.';
   const board = draft || game.board;
   $('board').replaceChildren(...board.map((group, index) => {
     const row = document.createElement('div');
     row.className = 'group';
-    dropZone(row, index, game, active);
-    row.append(...group.map(id => tileButton(id, active)));
-    if (active) {
+    const editable = active && (game.opened || group.every(id => game.hand.includes(id)));
+    dropZone(row, index, game, editable);
+    const resolved = meld(group);
+    const display = resolved?.ids ?? group;
+    row.append(...display.map((id, n) => tileButton(id, editable, resolved?.values[n])));
+    if (editable) {
       const add = button('+', () => place(index, game), 'secondary add');
       add.disabled = !selected.size;
       add.setAttribute('aria-label', (index + 1) + '번째 조합에 놓기');
@@ -272,7 +277,7 @@ function renderMatch() {
   }
   const placed = new Set(board.flat());
   $('hand').replaceChildren(...game.hand.filter(id => !placed.has(id))
-    .sort((a, b) => numberSort ? (a % 20 >> 1) - (b % 20 >> 1) || a - b : a - b)
+    .sort((a, b) => numberSort ? numberOf(a) - numberOf(b) || a - b : a - b)
     .map(id => tileButton(id, active)));
   landing.clear();
   $('sort').textContent = numberSort ? '색상순 정렬' : '숫자순 정렬';

@@ -1,4 +1,4 @@
-import { createGame, move, computerMove } from './game.js';
+import { createGame, move, computerMove, numberOf } from './game.js';
 
 export const createRoom = code => ({ code, people: new Map(), matches: new Map() });
 
@@ -8,12 +8,12 @@ function view(room, person, match) {
   return {
     code: room.code, me: person.id, games, people: [...room.people.values()].map(({id, name}) => ({id, name})),
     matches: [...room.matches.values()].filter(m => !m.solo || m.owner === person.id)
-      .map(m => ({id: m.id, owner: m.owner, status: m.game ? (m.game.winners.length ? 'finished' : 'playing') : 'waiting', players: m.players})),
+      .map(m => ({id: m.id, owner: m.owner, seats: m.seats, status: m.game ? (m.game.winners.length ? 'finished' : 'playing') : 'waiting', players: m.players})),
     match: match && {
       id: match.id,
       game: match.game && {
-        board: match.game.board, hand: match.game.hands[person.id], stock: match.game.deck.length,
-        players: match.players.map(id => ({ id, name: id === 'cpu' ? '컴퓨터' : room.people.get(id).name, count: match.game.hands[id].length })),
+        opened: !!match.game.opened[person.id], board: match.game.board, hand: match.game.hands[person.id], stock: match.game.deck.length,
+        players: match.players.map(id => ({ id, name: room.people.get(id)?.name ?? '컴퓨터 ' + id.slice(3), penalty: match.game.winners.length ? match.game.hands[id].reduce((sum, tile) => sum + numberOf(tile), 0) : null, count: match.game.hands[id].length })),
         turn: match.game.players[match.game.turn], winners: match.game.winners, revision: match.game.revision
       }
     }
@@ -29,8 +29,12 @@ export function addPerson(room, name) {
 
 function scheduleComputer(match) {
   const game = match.game;
-  if (!game.winners.length && game.players[game.turn] === 'cpu') {
-    setTimeout(() => move(game, 'cpu', computerMove(game)), 450);
+  const current = game.players[game.turn];
+  if (!game.winners.length && current.startsWith('cpu')) {
+    setTimeout(() => {
+      move(game, current, computerMove(game));
+      scheduleComputer(match);
+    }, 450);
   }
 }
 
@@ -46,21 +50,24 @@ export function dispatch(room, person, action, body = {}) {
       if (!finished) throw new Error('방에 경기가 너무 많습니다.');
       room.matches.delete(finished.id);
     }
-    result = { id: crypto.randomUUID(), owner: person.id, solo: body.solo === true, players: [person.id] };
+    const seats = body.seats ?? 2;
+    if (![2, 3, 4].includes(seats)) throw new Error('경기 인원을 2~4명 중 선택하세요.');
+    result = { seats, id: crypto.randomUUID(), owner: person.id, solo: body.solo === true, players: [person.id] };
     if (result.solo) {
-      result.players.push('cpu');
+      for (let seat = 1; seat < seats; seat++) result.players.push('cpu' + seat);
       result.game = createGame(result.players);
+      scheduleComputer(result);
     }
     room.matches.set(result.id, result);
   } else {
     if (!match) throw new Error('경기를 찾을 수 없습니다.');
     if (action === 'match/join') {
       if (!match.players.includes(person.id)) {
-        if (match.solo || match.game || match.players.length >= 4) throw new Error('참가 가능한 경기가 아닙니다.');
+        if (match.solo || match.game || match.players.length >= match.seats) throw new Error('참가 가능한 경기가 아닙니다.');
         match.players.push(person.id);
       }
     } else if (action === 'match/start') {
-      if (match.owner !== person.id || match.game || match.players.length < 2) throw new Error('두 명 이상 모이면 방장이 시작할 수 있습니다.');
+      if (match.owner !== person.id || match.game || match.players.length !== match.seats) throw new Error('설정한 인원이 모두 모이면 방장이 시작할 수 있습니다.');
       match.game = createGame(match.players);
     } else if (action === 'move') {
       if (!match.game || !match.players.includes(person.id) || !['play', 'draw'].includes(body.type)) {

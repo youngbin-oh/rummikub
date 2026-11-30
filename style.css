@@ -128,7 +128,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid #276592; outline-
   background: linear-gradient(#fffdf1 28%, #f0e3c5); box-shadow: 0 4px #aa8e61, inset 0 1px 2px white;
   color: #206650; font-size: 22px; font-weight: 900; user-select: none;
 }
-.tile.rose { color: #a42e52; } .tile.gold { color: #8a5707; } .tile.blue { color: #2b5393; }
+.tile.black { color: #282827; } .tile.red { color: #b92d35; } .tile.orange { color: #a84b05; } .tile.blue { color: #2b5393; }
 .tile[aria-pressed=true] { transform: translateY(-5px); outline: 2px solid #552e1b; background: #ffe1a1; box-shadow: 0 6px #976c41; }
 .tile:disabled { opacity: 1; box-shadow: 0 4px #aa8e61; }
 .tile.placed { animation: land 270ms cubic-bezier(.18,.81,.42,1.23); }
@@ -154,3 +154,10 @@ button.add { font-size: 17px; min-width: 34px; min-height: 38px; padding: 4px 7p
   *, *::before, *::after { animation: none !important; transition: none !important; }
   #celebration { display: none; }
 }
+
+.seat-picker { margin: 12px 0; }
+.seat-picker select { font: inherit; padding: 6px 12px; color: inherit; background: #fffdf1; border: 1px solid #b2baa7; border-radius: 8px; }
+.tile.joker { color: #783c82; }
+.rules { margin: 12px 0; text-align: start; }
+.rules summary { cursor: pointer; font-weight: 700; }
+.rules p { margin-top: 8px; line-height: 1.6; }
