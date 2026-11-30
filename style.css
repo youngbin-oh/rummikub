@@ -1,0 +1,37 @@
+:root{color-scheme:light;font-family:system-ui,sans-serif;color:#172922;background:#e8eee5;--green:#235b43}
+*{box-sizing:border-box}
+body{margin:0}
+main{width:min(960px,100% - 28px);margin:26px auto 50px}
+header,.heading,.actions,form{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{margin-bottom:17px}
+.mark{display:grid;place-items:center;width:44px;height:44px;background:#d4e3c7;border-radius:15px;color:var(--green);font-size:26px}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(25px,5vw,38px);letter-spacing:-.05em}
+h2{font-size:23px}
+h3{font-size:16px;margin-bottom:8px}
+.heading{justify-content:space-between;margin-bottom:12px}
+section{background:#fffdf7;border:1px solid #cedace;border-radius:22px;padding:clamp(16px,4vw,30px);box-shadow:0 10px 25px #142c1710}
+section>p,#scores{margin-bottom:15px;line-height:1.5}
+label{display:flex;align-items:center;gap:8px}
+input,button{font:inherit;border-radius:10px;min-height:42px}
+input{border:1px solid #aebaad;background:#fff;padding:8px 10px;max-width:165px}
+#code{text-transform:uppercase}
+button{border:1px solid transparent;color:#fff;background:var(--green);padding:8px 13px;cursor:pointer;font-weight:650}
+button.secondary{color:#224637;background:#edf3e9;border-color:#cbd9c9}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid #306e9f;outline-offset:2px}
+.actions,#join{margin-top:14px}
+#matches{padding:0;list-style:none;margin:15px 0}
+#matches li{display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid #dce6da;padding:9px 0}
+.table{margin:12px 0 18px;background:#dbe9d8;padding:14px;border-radius:14px;min-height:145px}
+#board{display:flex;flex-wrap:wrap;gap:8px}
+.group,.tiles{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.group{background:#f4f8ee;border-radius:9px;padding:6px}
+.tile{min-width:42px;min-height:45px;padding:4px;background:#fffcf3;border:1px solid #b9c5b3;border-bottom-width:4px;color:#185839;font-size:19px}
+.tile.rose{color:#a32f49}.tile.gold{color:#805900}.tile.blue{color:#214f9d}
+.tile[aria-pressed=true]{outline:2px solid #25392d;background:#ffe3a5}
+.tile:disabled{opacity:1}
+button.add{font-size:17px;min-width:40px;padding:4px 8px}
+.hint{font-size:14px;color:#41594b;margin-top:12px}
+#message{color:#713f17;margin-top:12px;overflow-wrap:anywhere}
+[hidden]{display:none!important}

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>타일 정원</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <main>
+    <header><span class="mark" aria-hidden="true">✦</span><h1>타일 정원</h1></header>
+    <section id="welcome">
+      <p>같은 숫자 또는 같은 색의 연속 숫자를 세 장 이상 모아 내세요. 손패를 먼저 비우면 승리합니다.</p>
+      <label>닉네임 <input id="name" maxlength="20" autocomplete="nickname" placeholder="플레이어"></label>
+      <div class="actions"><button id="solo">컴퓨터와 대전</button><button id="create" class="secondary">친구 방 만들기</button></div>
+      <form id="join">
+        <label>초대 코드 <input id="code" maxlength="4" pattern="[A-Za-z0-9]{4}" required placeholder="AB12" autocomplete="off"></label>
+        <button class="secondary">방 참가</button>
+      </form>
+    </section>
+    <section id="room" hidden>
+      <div class="heading"><h2 id="room-title"></h2><button id="invite" class="secondary">초대 링크 복사</button></div>
+      <p id="people"></p>
+      <div id="games" class="actions"></div>
+      <ul id="matches"></ul>
+      <button id="exit" class="secondary">첫 화면</button>
+    </section>
+    <section id="match" hidden>
+      <div class="heading"><h2>타일 정원 경기</h2><button id="back" class="secondary">방으로</button></div>
+      <p id="turn" aria-live="polite"></p>
+      <div id="play-area" hidden>
+        <p id="scores"></p>
+        <div class="table">
+          <div class="heading"><h3>보드</h3><button id="new-group" class="secondary">새 조합에 놓기</button></div>
+          <div id="board"></div>
+        </div>
+        <h3>내 타일</h3>
+        <div id="hand" class="tiles"></div>
+        <p class="hint">타일을 선택한 뒤 새 조합을 만들거나 기존 조합에 놓으세요. 보드 타일도 옮길 수 있습니다.</p>
+        <div class="actions"><button id="play">조합 확정</button><button id="draw" class="secondary">뽑고 넘기기</button><button id="reset" class="secondary">배치 되돌리기</button></div>
+      </div>
+    </section>
+    <p id="message" role="status"></p>
+  </main>
+</body>
+</html>
