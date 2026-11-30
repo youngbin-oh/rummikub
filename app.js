@@ -179,14 +179,20 @@ function place(index, game) {
 
 function tileButton(id, enabled, value) {
   const color = colorOf(id);
-  const label = isJoker(id) ? (value ? '★' + value : '★') : String(numberOf(id));
-  const el = button(label, () => {
+  const joker = isJoker(id);
+  const label = joker ? '조커' : String(numberOf(id));
+  const caption = joker ? (value == null ? '대체 타일' : value + ' 대신') : colorNames[color];
+  const el = button(label, event => {
     if (selected.has(id)) selected.delete(id);
     else selected.add(id);
     sound('pick');
     renderMatch();
-    document.querySelector(`[data-tile="${id}"]`)?.focus({ preventScroll: true });
+    if (event.detail === 0) document.querySelector(`[data-tile="${id}"]`)?.focus({ preventScroll: true });
   }, 'tile ' + (colors[color] ?? 'joker'));
+  const detail = document.createElement('small');
+  detail.className = 'tile-caption';
+  detail.textContent = caption;
+  el.append(detail);
   el.dataset.tile = id;
   if (landing.has(id)) el.classList.add('placed');
   el.draggable = enabled;
@@ -196,7 +202,7 @@ function tileButton(id, enabled, value) {
     event.dataTransfer.effectAllowed = 'move';
     sound('pick');
   };
-  el.setAttribute('aria-label', (colorNames[color] ?? '조커') + ' ' + label);
+  el.setAttribute('aria-label', joker ? label + ', ' + caption : caption + ' ' + label);
   el.setAttribute('aria-pressed', selected.has(id));
   el.disabled = !enabled;
   return el;
