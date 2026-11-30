@@ -110,6 +110,7 @@ function openMatch(id) {
 function renderRoom() {
   $('room-title').textContent = session.online ? '방 ' + state.code : '혼자 플레이';
   $('invite').hidden = !session.online;
+  $('host-note').hidden = !session.online;
   $('people').textContent = state.people.map(p => p.name + (p.id === state.me ? ' (나)' : '')).join(' · ');
   const options = [];
   for (const game of state.games) {

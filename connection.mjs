@@ -92,7 +92,7 @@ const codeFor = () => {
 function local(name, code = '') {
   const room = createRoom(code);
   const person = addPerson(room, name);
-  return { room, request: (action, body) => dispatch(room, person, action, body) };
+  return { room, request: (action, body) => structuredClone(dispatch(room, person, action, body)) };
 }
 
 export function soloSession(name) {
