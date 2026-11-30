@@ -1,4 +1,4 @@
-import { createGame, move, computerMove } from './game.mjs';
+import { createGame, move, computerMove } from './game.js';
 
 export const createRoom = code => ({ code, people: new Map(), matches: new Map() });
 

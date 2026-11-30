@@ -1,4 +1,4 @@
-import { hostSession, joinSession, soloSession } from './connection.mjs';
+import { hostSession, joinSession, soloSession } from './connection.js';
 
 const $ = id => document.getElementById(id);
 const palette = ['jade', 'rose', 'gold', 'blue'];
