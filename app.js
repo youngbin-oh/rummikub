@@ -13,7 +13,7 @@ let selected = new Set();
 let busy = false;
 let refreshing = false;
 let numberSort = false;
-let landing = new Set();
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
 const message = value => { $('message').textContent = value; };
 function button(label, handler, className = 'secondary') {
@@ -63,14 +63,6 @@ function setState(value) {
   const last = state?.match?.game;
   const game = value.match?.game;
   const progressed = game && last && state.match.id === value.match.id && last.revision !== game.revision;
-  if (progressed) {
-    const previouslyOnBoard = new Set(last.board.flat());
-    const previousHand = new Set(last.hand);
-    landing = new Set([
-      ...game.board.flat().filter(id => !previouslyOnBoard.has(id)),
-      ...game.hand.filter(id => !previousHand.has(id))
-    ]);
-  }
   if (state?.match?.id !== value.match?.id || state?.match?.game?.revision !== value.match?.game?.revision) {
     draft = null;
     selected.clear();
@@ -181,7 +173,6 @@ function place(index, game) {
   if (index === undefined) board.push([...selected]);
   else board[index].push(...selected);
   draft = board.filter(group => group.length);
-  landing = new Set(selected);
   selected.clear();
   sound('place');
   renderMatch();
@@ -199,12 +190,14 @@ function tileButton(id, enabled, value) {
     renderMatch();
     if (event.detail === 0) document.querySelector(`[data-tile="${id}"]`)?.focus({ preventScroll: true });
   }, 'tile ' + (colors[color] ?? 'joker'));
+  const face = document.createElement('span');
+  face.className = 'tile-face';
   const detail = document.createElement('small');
   detail.className = 'tile-caption';
   detail.textContent = caption;
-  el.append(detail);
+  face.append(label, detail);
+  el.replaceChildren(face);
   el.dataset.tile = id;
-  if (landing.has(id)) el.classList.add('placed');
   el.draggable = enabled;
   el.ondragstart = event => {
     if (!enabled) return;
@@ -245,6 +238,27 @@ function updateCountdown() {
   timer.classList.toggle('urgent', seconds <= 10);
 }
 
+function animateTiles(previous, stock, dealing) {
+  if (reducedMotion.matches) return;
+  const arrivals = [...$('play-area').querySelectorAll('[data-tile]')].map((tile, index) => {
+    const face = tile.firstElementChild;
+    const before = previous.get(tile.dataset.tile);
+    return { face, before, current: face.getBoundingClientRect(), delay: dealing ? Math.min(index * 24, 320) : 0 };
+  });
+  for (const { face, before, current, delay } of arrivals) {
+    const origin = before ?? stock;
+    const x = origin.left + (origin.width - current.width) / 2 - current.left;
+    const y = origin.top + (origin.height - current.height) / 2 - current.top;
+    if (before && Math.abs(x) + Math.abs(y) < 0.5) continue;
+    const travels = Math.abs(x) + Math.abs(y) > 35;
+    face.animate([
+      { translate: x + 'px ' + y + 'px', scale: before ? 1 : 0.65, opacity: before ? 1 : 0 },
+      { translate: '0 0', scale: travels ? 1.09 : 1, opacity: 1, offset: 0.8 },
+      { translate: '0 0', scale: 1, opacity: 1 }
+    ], { duration: travels ? 390 : 175, delay, easing: 'cubic-bezier(.22,.75,.28,1)', fill: 'backwards' });
+  }
+}
+
 function renderMatch() {
   updateCountdown();
   const { match, me } = state;
@@ -262,6 +276,17 @@ function renderMatch() {
     }
     return;
   }
+  const area = $('play-area');
+  const dealing = area.dataset.match !== match.id;
+  const previous = new Map();
+  if (!dealing && !reducedMotion.matches) {
+    for (const tile of area.querySelectorAll('[data-tile]')) {
+      previous.set(tile.dataset.tile, tile.firstElementChild.getBoundingClientRect());
+    }
+  }
+  area.dataset.match = match.id;
+  const previousTurn = $('scores').dataset.turn;
+  $('scores').dataset.turn = game.winners.length ? '' : game.turn;
   const name = id => game.players.find(p => p.id === id).name;
   const note = $('timeout-note');
   note.hidden = !game.timeout;
@@ -276,7 +301,10 @@ function renderMatch() {
   $('table-title').textContent = game.players.length + '인 테이블';
   $('scores').replaceChildren(...game.players.map(p => {
     const chip = document.createElement('li');
-    if (!game.winners.length && p.id === game.turn) chip.classList.add('current');
+    if (!game.winners.length && p.id === game.turn) {
+      chip.classList.add('current');
+      if (dealing || previousTurn !== game.turn) chip.classList.add('turn-arrival');
+    }
     const avatar = document.createElement('span');
     avatar.className = 'avatar';
     avatar.setAttribute('aria-hidden', 'true');
@@ -321,7 +349,6 @@ function renderMatch() {
   $('hand').replaceChildren(...onRack
     .sort((a, b) => numberSort ? numberOf(a) - numberOf(b) || a - b : a - b)
     .map(id => tileButton(id, active)));
-  landing.clear();
   $('sort').textContent = numberSort ? '색상순 정렬' : '숫자순 정렬';
   $('new-group').disabled = !active || !selected.size;
   $('new-group').onclick = () => place(undefined, game);
@@ -329,6 +356,7 @@ function renderMatch() {
   $('draw').disabled = !active;
   $('draw').textContent = game.stock ? '뽑고 넘기기' : '차례 넘기기';
   $('reset').disabled = !active || (!draft && !selected.size);
+  animateTiles(previous, $('stock').getBoundingClientRect(), dealing);
 }
 
 function render() {
@@ -337,6 +365,7 @@ function render() {
   $('match').hidden = !state?.match;
   if (!$('room').hidden) renderRoom();
   if (!$('match').hidden) renderMatch();
+  else delete $('play-area').dataset.match;
 }
 
 function submitMove(type) {
