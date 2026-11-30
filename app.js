@@ -223,6 +223,7 @@ function renderMatch() {
   const game = match.game;
   $('play-area').hidden = !game;
   if (!game) {
+    $('table-title').textContent = '경기 대기실';
     $('turn').dataset.phase = 'waiting';
     const waiting = state.matches.find(m => m.id === match.id);
     $('turn').textContent = waiting.players.length + ' / ' + waiting.seats + '명 참가';
@@ -239,14 +240,20 @@ function renderMatch() {
   const turnText = game.winners.length ? game.winners.map(name).join(', ') + ' 승리!' : active ? '내 차례' : name(game.turn) + ' 차례';
   if ($('turn').textContent !== turnText) $('turn').textContent = turnText;
   $('turn').dataset.phase = phase;
+  $('table-title').textContent = game.players.length + '인 테이블';
   $('scores').replaceChildren(...game.players.map(p => {
     const chip = document.createElement('li');
     if (!game.winners.length && p.id === game.turn) chip.classList.add('current');
     const avatar = document.createElement('span');
     avatar.className = 'avatar';
     avatar.setAttribute('aria-hidden', 'true');
-    avatar.textContent = p.id.startsWith('cpu') ? '✿' : '●';
-    chip.append(avatar, p.name + ' · ' + p.count + '장' + (p.penalty == null ? '' : ' · 잔여 ' + p.penalty + '점'));
+    avatar.textContent = '•ᴗ•';
+    const playerName = document.createElement('strong');
+    playerName.textContent = p.name;
+    const count = document.createElement('small');
+    count.textContent = (p.id === me ? '나 · ' : '') + p.count + '장' +
+      (p.penalty == null ? '' : ' · 잔여 ' + p.penalty + '점');
+    chip.append(avatar, playerName, count);
     return chip;
   }));
   $('stock').textContent = '남은 더미 ' + game.stock + '장';
@@ -272,11 +279,13 @@ function renderMatch() {
   if (!board.length) {
     const empty = document.createElement('p');
     empty.className = 'board-empty';
-    empty.textContent = '고른 타일을 여기에 새 조합으로 놓을 수 있어요.';
+    empty.textContent = '받침대에서 타일을 고른 뒤 ‘새 조합에 놓기’를 누르세요.';
     $('board').append(empty);
   }
   const placed = new Set(board.flat());
-  $('hand').replaceChildren(...game.hand.filter(id => !placed.has(id))
+  const onRack = game.hand.filter(id => !placed.has(id));
+  $('hand-count').textContent = onRack.length + '장';
+  $('hand').replaceChildren(...onRack
     .sort((a, b) => numberSort ? numberOf(a) - numberOf(b) || a - b : a - b)
     .map(id => tileButton(id, active)));
   landing.clear();

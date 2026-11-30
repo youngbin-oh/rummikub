@@ -39,21 +39,27 @@
       <button id="exit" class="secondary">첫 화면</button>
     </section>
     <section id="match" hidden>
-      <div class="heading"><h2>타일 정원 경기</h2><button id="back" class="secondary">방으로</button></div>
-      <p id="turn" aria-live="polite"></p>
+      <div class="match-heading">
+        <h2 id="table-title">게임 테이블</h2>
+        <p id="turn" aria-live="polite"></p>
+        <button id="back" class="secondary">방으로</button>
+      </div>
       <div id="play-area" hidden>
-        <p id="opening" class="hint"></p>
-        <div class="game-info"><ul id="scores" aria-label="참가자"></ul><span id="stock"></span></div>
-        <div class="table">
-          <div class="heading"><h3>보드</h3><button id="new-group" class="secondary">새 조합에 놓기</button></div>
-          <div id="board"></div>
+        <div class="table-layout">
+          <ul id="scores" aria-label="참가자"></ul>
+          <div class="table" aria-label="공용 보드">
+            <div class="board-toolbar"><span id="stock"></span><button id="new-group" class="secondary">새 조합에 놓기</button></div>
+            <div id="board"></div>
+          </div>
         </div>
         <div class="rack">
-          <div class="heading"><h3>내 받침대</h3><button id="sort" class="secondary" type="button">숫자순 정렬</button></div>
+          <div class="heading"><h3>내 받침대 <span id="hand-count"></span></h3><button id="sort" class="secondary" type="button">숫자순 정렬</button></div>
           <div id="hand" class="tiles"></div>
         </div>
-        <p class="hint">타일을 선택한 뒤 새 조합을 만들거나 기존 조합에 놓으세요. 보드 타일도 옮길 수 있습니다.</p>
-        <div class="actions"><button id="play">조합 확정</button><button id="draw" class="secondary">뽑고 넘기기</button><button id="reset" class="secondary">배치 되돌리기</button></div>
+        <div class="turn-controls">
+          <p id="opening"></p>
+          <div class="actions"><button id="reset" class="secondary">배치 되돌리기</button><button id="draw" class="secondary">뽑고 넘기기</button><button id="play">조합 확정</button></div>
+        </div>
       </div>
     </section>
     <p id="message" role="status"></p>
